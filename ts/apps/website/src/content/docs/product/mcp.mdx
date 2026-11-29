@@ -60,7 +60,7 @@ the discovery documents are built from it.
 
 ## Ask your assistant
 
-Once connected, the server advertises 43 tools. In plain language:
+Once connected, the server advertises 44 tools. In plain language:
 
 - "What's unread in my feeds?" — `list_entries` with `status=unread`
 - "Summarize the top 5 unread articles from my Tech folder" — `list_entries`
@@ -68,6 +68,9 @@ Once connected, the server advertises 43 tools. In plain language:
 - "Mark those as read" — `update_entries` with `status=read`
 - "Star anything mentioning Go 1.26" — `list_entries` with `search`, then
   `toggle_entry_starred`
+- "What's in my read later list?" — `list_entries` with `read_later=true`
+  (and `status=unread` for saved-but-unread)
+- "Save this for later" — `toggle_entry_read_later` with `read_later=true`
 - "What did I read this week?" — `list_history`
 - "Subscribe to example.com/blog and put it in my Reading folder" —
   `preview_feed`, then `create_feed`
