@@ -166,6 +166,14 @@ jobs:
         working-directory: go/cli
         run: go vet ./...
 
+      - name: Vet MCP
+        working-directory: go/mcp
+        run: go vet ./...
+
+      - name: Test MCP
+        working-directory: go/mcp
+        run: go test ./...
+
       - name: Test API (coverage)
         working-directory: go/api
         run: make cover
@@ -192,4 +200,8 @@ jobs:
 
       - name: Build CLI
         working-directory: go/cli
+        run: make build
+
+      - name: Build MCP
+        working-directory: go/mcp
         run: make build

@@ -12,12 +12,13 @@ through a relay, while articles and profiles stay on your own server.
 
 ```
 sunred/
-├── go/                      # Go (API server, relay, SDK, CLI/TUI)
+├── go/                      # Go (API server, relay, SDK, CLI/TUI, MCP server)
 │   ├── go.work              # Go workspace — links all modules
 │   ├── api/                 # API server (huma, PostgreSQL)
 │   ├── relay/               # federation relay (ATProto firehose, PostgreSQL)
 │   ├── sdk/                 # Go client generated from OpenAPI (oapi-codegen)
-│   └── cli/                 # CLI + TUI (cobra, bubbletea)
+│   ├── cli/                 # CLI + TUI (cobra, bubbletea)
+│   └── mcp/                 # MCP server for LLMs (stdio, modelcontextprotocol/go-sdk)
 ├── ts/                      # TypeScript (web, docs, website, shared packages)
 │   ├── apps/
 │   │   ├── web/             # Next.js frontend
