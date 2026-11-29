@@ -43,7 +43,42 @@ func (h *OAuthHandlers) Routes() map[string]http.Handler {
 		"/auth/oauth/callback":  http.HandlerFunc(h.handleCallback),
 		"/auth/signout":         http.HandlerFunc(h.handleSignout),
 		"/client-metadata.json": http.HandlerFunc(h.handleClientMetadata),
+		// OAuth discovery for MCP/API clients (RFC 9728 / RFC 8414), public.
+		"/.well-known/oauth-protected-resource":   http.HandlerFunc(h.handleProtectedResourceMetadata),
+		"/.well-known/oauth-authorization-server": http.HandlerFunc(h.handleAuthorizationServerMetadata),
 	}
+}
+
+// handleProtectedResourceMetadata serves RFC 9728 protected-resource metadata
+// so OAuth/MCP clients can discover which authorization server issues tokens
+// for this API. This API is both the protected resource and the authorization
+// server for device-grant tokens.
+func (h *OAuthHandlers) handleProtectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
+	base := strings.TrimRight(strings.TrimSpace(h.cfg.BaseURL), "/")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"resource":                 base,
+		"authorization_servers":    []string{base},
+		"bearer_methods_supported": []string{"header"},
+	})
+}
+
+// handleAuthorizationServerMetadata serves RFC 8414 authorization-server
+// metadata. Sunred issues API access tokens via the RFC 8628
+// device-authorization grant (the user approves the device in the web UI at
+// the verification URI); the browser authorization-code flow is delegated to
+// the user's ATProto PDS, not served here, so only the device grant is
+// advertised.
+func (h *OAuthHandlers) handleAuthorizationServerMetadata(w http.ResponseWriter, r *http.Request) {
+	base := strings.TrimRight(strings.TrimSpace(h.cfg.BaseURL), "/")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"issuer":                                base,
+		"device_authorization_endpoint":         base + "/auth/device/code",
+		"token_endpoint":                        base + "/auth/device/token",
+		"grant_types_supported":                 []string{"urn:ietf:params:oauth:grant-type:device_code"},
+		"token_endpoint_auth_methods_supported": []string{"none"},
+	})
 }
 
 // handleLogin starts the OAuth flow: resolves the handle/DID, sends a PAR

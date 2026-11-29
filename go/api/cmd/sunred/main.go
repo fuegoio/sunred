@@ -154,6 +154,10 @@ func run() (int, error) {
 	mux.Handle("/auth/device/confirm", authInst.Middleware(humaMux))
 	mux.Handle("/auth/device/status", authInst.Middleware(humaMux))
 	mux.Handle("/v1/health", humaMux)
+	// MCP endpoint (streamable HTTP). Authenticated like the rest of the API:
+	// bearer API tokens (obtained via the OAuth device flow or the web UI) or
+	// the web session cookie. Each MCP session is bound to the requesting user.
+	mux.Handle("/mcp", authInst.Middleware(apiHandler.MCPHandler()))
 	// Public image proxy: avatar/banner are fetched by <img> tags which don't
 	// send cookies cross-origin, so they must be reachable without a session.
 	// Profile images aren't sensitive — the handle is already public.

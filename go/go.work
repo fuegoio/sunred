@@ -3,7 +3,6 @@ go 1.26
 use (
 	./api
 	./cli
-	./mcp
 	./relay
 	./sdk
 )

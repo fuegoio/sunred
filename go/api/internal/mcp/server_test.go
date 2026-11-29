@@ -1,4 +1,4 @@
-package server
+package mcp
 
 import (
 	"context"
@@ -7,14 +7,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fuegoio/sunred/go/sdk/sunred"
 )
 
 // newTestServer spins up a stub Sunred API and an MCP server connected to it
 // over an in-memory transport, returning a connected MCP client session.
-func newTestServer(t *testing.T) *mcp.ClientSession {
+func newTestServer(t *testing.T) *mcpsdk.ClientSession {
 	t.Helper()
 
 	mux := http.NewServeMux()
@@ -85,11 +85,11 @@ func newTestServer(t *testing.T) *mcp.ClientSession {
 	}
 
 	srv := New(c)
-	t1, t2 := mcp.NewInMemoryTransports()
+	t1, t2 := mcpsdk.NewInMemoryTransports()
 	if _, err := srv.Connect(context.Background(), t1, nil); err != nil {
 		t.Fatalf("connect server: %v", err)
 	}
-	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "v0.0.0"}, nil)
+	client := mcpsdk.NewClient(&mcpsdk.Implementation{Name: "test-client", Version: "v0.0.0"}, nil)
 	cs, err := client.Connect(context.Background(), t2, nil)
 	if err != nil {
 		t.Fatalf("connect client: %v", err)
@@ -99,7 +99,7 @@ func newTestServer(t *testing.T) *mcp.ClientSession {
 }
 
 // unmarshalStructured decodes a tool result's structured content into v.
-func unmarshalStructured(t *testing.T, res *mcp.CallToolResult, v any) {
+func unmarshalStructured(t *testing.T, res *mcpsdk.CallToolResult, v any) {
 	t.Helper()
 	raw, err := json.Marshal(res.StructuredContent)
 	if err != nil {
@@ -151,9 +151,9 @@ func TestListsAllTools(t *testing.T) {
 	}
 }
 
-func callTool(t *testing.T, cs *mcp.ClientSession, name string, args any) *mcp.CallToolResult {
+func callTool(t *testing.T, cs *mcpsdk.ClientSession, name string, args any) *mcpsdk.CallToolResult {
 	t.Helper()
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
+	res, err := cs.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
 		t.Fatalf("call %s: %v", name, err)
 	}

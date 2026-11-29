@@ -1,9 +1,9 @@
-package server
+package mcp
 
 import (
 	"context"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fuegoio/sunred/go/sdk/sunred"
 )
@@ -41,12 +41,12 @@ type articleURLArgs struct {
 	ArticleURL string `json:"article_url" jsonschema:"URL of the article."`
 }
 
-func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
-	mcp.AddTool(s, &mcp.Tool{
+func registerSocial(s *mcpsdk.Server, c *sunred.ClientWithResponses) {
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "list_following",
 		Description: "List the users you follow.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ListFollowingWithResponse(ctx)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -54,11 +54,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "search_users",
 		Description: "Search Sunred users by handle or display name.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in searchUsersArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in searchUsersArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.SearchUsersWithResponse(ctx, &sunred.SearchUsersParams{
 			Q:     &in.Q,
 			Limit: in.Limit,
@@ -69,11 +69,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "get_user_profile",
 		Description: "Get a user's public profile by handle: follower/following counts, their feed subscriptions, and their shared articles.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in handleArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in handleArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.GetUserProfileWithResponse(ctx, in.Handle)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -81,10 +81,10 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "follow_user",
 		Description: "Follow a user by handle; their shared articles then appear in your social timeline (list_entries with source=follows).",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in handleArgs) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in handleArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.FollowUserWithResponse(ctx, in.Handle)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -92,11 +92,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, okResult(map[string]any{"handle": in.Handle, "following": true}), nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "unfollow_user",
 		Description: "Unfollow a user by handle.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in handleArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: boolPtr(true)},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in handleArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.UnfollowUserWithResponse(ctx, in.Handle)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -104,11 +104,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, okResult(map[string]any{"handle": in.Handle, "following": false}), nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "list_followers",
 		Description: "List a user's followers.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in handleArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in handleArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ListFollowersWithResponse(ctx, in.Handle)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -116,11 +116,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "list_user_following",
 		Description: "List the users a given user follows.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in handleArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in handleArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ListUserFollowingWithResponse(ctx, in.Handle)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -128,11 +128,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "social_timeline",
 		Description: "List the social timeline: articles shared by the users you follow, most recent first.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in paginationArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in paginationArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.SocialTimelineWithResponse(ctx, &sunred.SocialTimelineParams{
 			Limit:  in.Limit,
 			Offset: in.Offset,
@@ -143,11 +143,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "my_shared_articles",
 		Description: "List the articles you have shared to your social timeline.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.MySharedArticlesWithResponse(ctx)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -155,10 +155,10 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "share_article",
 		Description: "Share an article to your social timeline so your followers see it.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in shareArticleArgs) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in shareArticleArgs) (*mcpsdk.CallToolResult, any, error) {
 		publishedAt, err := parsePublishedAt(in.PublishedAt)
 		if err != nil {
 			return nil, nil, err
@@ -190,11 +190,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "unshare_article",
 		Description: "Remove one of your shared articles from your social timeline.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in shareIDArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: boolPtr(true)},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in shareIDArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.UnshareArticleWithResponse(ctx, in.ShareID)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -202,11 +202,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, okResult(map[string]any{"share_id": in.ShareID}), nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "article_share_count",
 		Description: "Count how many users have shared an article on this instance.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in articleURLArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in articleURLArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ArticleShareCountWithResponse(ctx, &sunred.ArticleShareCountParams{
 			ArticleUrl: in.ArticleURL,
 		})
@@ -216,11 +216,11 @@ func registerSocial(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "article_star_count",
 		Description: "Count how many users have starred an article on this instance.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in articleURLArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in articleURLArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ArticleStarCountWithResponse(ctx, &sunred.ArticleStarCountParams{
 			ArticleUrl: in.ArticleURL,
 		})

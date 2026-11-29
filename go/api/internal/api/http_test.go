@@ -77,9 +77,16 @@ func buildTestEnv(t *testing.T, cfg *config.Config) *testEnv {
 	apiHandler := New(humaRouter, st, authInst, cfg, nil)
 	apiHandler.RegisterRoutes()
 
-	// Health is mounted publicly; everything else behind auth middleware.
+	// Mirror main.go's routing: health and the OAuth/device/well-known
+	// endpoints are public, the MCP endpoint and everything else sit behind
+	// the auth middleware.
+	oauthHandlers := NewOAuthHandlers(nil, st, authInst, cfg)
 	mux := http.NewServeMux()
+	for path, handler := range oauthHandlers.Routes() {
+		mux.Handle(path, handler)
+	}
 	mux.Handle("/v1/health", humaMux)
+	mux.Handle("/mcp", authInst.Middleware(apiHandler.MCPHandler()))
 	mux.Handle("/", authInst.Middleware(humaMux))
 
 	// Seed an owned user and a bearer token the test client will use.

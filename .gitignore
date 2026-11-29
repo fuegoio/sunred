@@ -54,4 +54,3 @@ next-env.d.ts
 go/api/sunred
 go/cli/sunred
 go/cli/sunred-tui
-go/mcp/sunred-mcp

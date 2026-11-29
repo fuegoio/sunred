@@ -48,26 +48,40 @@ func New(cfg *config.Config, db *sql.DB, st *store.Store) (*Auth, error) {
 
 // Middleware wraps protected API routes. It resolves the user ID via a bearer
 // API token (Authorization: Bearer ...) or the web session cookie, then injects
-// it into the request context.
+// it into the request context. A user ID already present in the context (see
+// ContextWithUserID, used for in-process calls) is trusted as-is.
 func (a *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		userID, err := a.resolveUserID(r)
-		if err != nil {
-			writeUnauthorized(w)
-			return
+		if UserIDFromCtx(r.Context()) == 0 {
+			userID, err := a.resolveUserID(r)
+			if err != nil {
+				writeUnauthorized(w, a.cfg.BaseURL)
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), userKey, userID))
 		}
-		ctx := context.WithValue(r.Context(), userKey, userID)
-		next.ServeHTTP(w, r.WithContext(ctx))
+		next.ServeHTTP(w, r)
 	})
+}
+
+// ContextWithUserID returns a context that Middleware treats as already
+// authenticated as userID, skipping token/cookie resolution. It is used for
+// in-process calls (e.g. the /mcp endpoint invoking the REST API on behalf of
+// an already-authenticated request); it must never be fed an untrusted user ID.
+func ContextWithUserID(ctx context.Context, userID int) context.Context {
+	return context.WithValue(ctx, userKey, userID)
 }
 
 // writeUnauthorized emits a huma ErrorModel (RFC 9457) body for 401 responses.
 // The web client reads the `status` field to distinguish auth failures (which
 // redirect to /login) from 5xx/network outages (which render an error page), so
 // the body must carry `status` like every other huma error in the API.
-func writeUnauthorized(w http.ResponseWriter) {
+// The WWW-Authenticate header points OAuth/MCP clients at the protected-
+// resource metadata document (RFC 9728).
+func writeUnauthorized(w http.ResponseWriter, baseURL string) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("WWW-Authenticate", fmt.Sprintf(`Bearer resource_metadata="%s/.well-known/oauth-protected-resource"`, strings.TrimRight(baseURL, "/")))
 	w.WriteHeader(http.StatusUnauthorized)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"$schema": "https://example.com/schemas/ErrorModel.json",
