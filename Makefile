@@ -20,6 +20,9 @@ api:
 cli:
 	cd go/cli && make build
 
+mcp:
+	cd go/mcp && make build
+
 # --- TypeScript ---
 
 web:
@@ -32,6 +35,7 @@ lint: lint-go lint-ts
 lint-go:
 	cd go/api && make lint
 	cd go/cli && go vet ./...
+	cd go/mcp && go vet ./...
 
 lint-ts:
 	cd ts && pnpm lint
@@ -41,6 +45,7 @@ test: test-go test-ts
 test-go:
 	cd go/api && make test
 	cd go/relay && make test
+	cd go/mcp && go test ./...
 
 test-ts:
 	cd ts && pnpm typecheck
@@ -74,4 +79,4 @@ fmt-ts:
 
 clean:
 	cd go/api && make clean
-	rm -f go/cli/sunred go/cli/sunred-tui
+	rm -f go/cli/sunred go/cli/sunred-tui go/mcp/sunred-mcp

@@ -1,0 +1,76 @@
+---
+title: MCP server
+icon: bot
+description: Let LLM assistants read and manage your Sunred feeds over MCP.
+---
+
+Sunred ships an MCP (Model Context Protocol) server, `sunred-mcp`, so LLM
+clients like Claude Desktop, Cursor, or Claude Code can work with your feeds
+directly: list unread articles, read them, mark them read or starred, manage
+subscriptions and folders, browse your read history, and use the social
+timeline.
+
+The server runs on your machine and talks to your Sunred instance over its
+REST API with your API token. Nothing leaves your instance except the
+requests your assistant makes.
+
+## Install the MCP server
+
+Build the binary from source:
+
+```bash
+cd go/mcp
+make build
+```
+
+Pre-built binaries are on the [GitHub releases page](https://github.com/fuegoio/sunred/releases), same as the CLI.
+
+## Connect an LLM client
+
+Add the server to your client's MCP configuration. For example, in
+`claude_desktop_config.json` or `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "sunred": {
+      "command": "/path/to/sunred-mcp",
+      "env": {
+        "SUNRED_BASE_URL": "https://api.your-instance.com",
+        "SUNRED_TOKEN": "pla_your-token-here"
+      }
+    }
+  }
+}
+```
+
+Create a token in the web UI or with `sunred tokens create <label>` — it's
+shown once. Treat it like a password: the MCP server uses it to act as you.
+
+If you already logged in with the CLI (`sunred login`), the MCP server picks
+up the same token and instance from `~/.config/sunred/config.json`, so the
+`env` block is optional — you only need it to point at a different instance
+or use a different token. `--url` and `--token` flags override everything
+for a single run.
+
+## Ask your assistant
+
+Once connected, the server advertises 43 tools. In plain language:
+
+- "What's unread in my feeds?" — `list_entries` with `status=unread`
+- "Summarize the top 5 unread articles from feeds in my Tech folder"
+  — `list_entries` filtered by `folder_id`, then `get_entry` for content
+- "Mark those as read" — `update_entries` with `status=read`
+- "Star anything mentioning Go 1.26" — `list_entries` with `search`, then
+  `toggle_entry_starred`
+- "What did I read this week?" — `list_history`
+- "Subscribe to example.com/blog and put it in my Reading folder" —
+  `preview_feed`, `create_feed`
+- "What's new from people I follow?" — `social_timeline` or
+  `list_entries` with `source=follows`
+
+Read state changes are real: marking an entry read through the assistant
+updates your unread counts everywhere, including the web UI and TUI.
+
+Device-flow login, avatar uploads, and account deletion are deliberately
+not exposed as tools — those stay in the web UI and CLI.
