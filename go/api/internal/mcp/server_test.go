@@ -62,6 +62,21 @@ func newTestServer(t *testing.T) *mcpsdk.ClientSession {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("PUT /v1/entries/{id}/read-later", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ReadLater bool `json:"read_later"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if r.PathValue("id") != "42" || !body.ReadLater {
+			w.WriteHeader(http.StatusBadRequest)
+			writeJSON(w, map[string]any{"title": "Bad Request", "status": 400, "detail": "unexpected body"})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /v1/me", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer test-token" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -94,7 +109,7 @@ func newTestServer(t *testing.T) *mcpsdk.ClientSession {
 	if err != nil {
 		t.Fatalf("connect client: %v", err)
 	}
-	t.Cleanup(func() { cs.Close() })
+	t.Cleanup(func() { _ = cs.Close() })
 	return cs
 }
 
@@ -121,7 +136,7 @@ func TestListsAllTools(t *testing.T) {
 		"health", "get_me", "update_me", "update_handle", "atproto_status",
 		"list_tokens", "create_token", "delete_token", "export_opml", "import_opml",
 		"list_entries", "get_entry", "update_entries", "update_entry_status_by_url",
-		"toggle_entry_starred", "toggle_entry_starred_by_url",
+		"toggle_entry_starred", "toggle_entry_starred_by_url", "toggle_entry_read_later",
 		"list_feeds", "get_feed", "create_feed", "update_feed", "delete_feed",
 		"preview_feed", "refresh_feed", "mark_feed_read", "feed_subscribers",
 		"list_folders", "create_folder", "update_folder", "delete_folder",
@@ -204,6 +219,22 @@ func TestUpdateEntries(t *testing.T) {
 	var body map[string]any
 	unmarshalStructured(t, res, &body)
 	if body["ok"] != true || body["status"] != "read" {
+		t.Errorf("unexpected result: %v", body)
+	}
+}
+
+func TestToggleEntryReadLater(t *testing.T) {
+	cs := newTestServer(t)
+	res := callTool(t, cs, "toggle_entry_read_later", map[string]any{
+		"entry_id":   42,
+		"read_later": true,
+	})
+	if res.IsError {
+		t.Fatalf("toggle_entry_read_later returned error: %+v", res.Content)
+	}
+	var body map[string]any
+	unmarshalStructured(t, res, &body)
+	if body["ok"] != true || body["read_later"] != true || body["entry_id"] != float64(42) {
 		t.Errorf("unexpected result: %v", body)
 	}
 }

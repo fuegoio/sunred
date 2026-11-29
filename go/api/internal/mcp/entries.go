@@ -53,14 +53,15 @@ func parsePublishedAt(s string) (*time.Time, error) {
 }
 
 type listEntriesArgs struct {
-	Status   string `json:"status,omitempty" jsonschema:"Read status filter: unread, read, or removed. Omit for all entries"`
-	Starred  *bool  `json:"starred,omitempty" jsonschema:"If set, only return starred (true) or non-starred (false) entries."`
-	FeedID   *int64 `json:"feed_id,omitempty" jsonschema:"Only entries from this feed ID."`
-	FolderID *int64 `json:"folder_id,omitempty" jsonschema:"Only entries from feeds in this folder ID."`
-	Search   string `json:"search,omitempty" jsonschema:"Full-text search over entry titles and content."`
-	Source   string `json:"source,omitempty" jsonschema:"Where entries come from: feeds (your subscriptions) or follows (articles shared by people you follow)"`
-	Limit    *int64 `json:"limit,omitempty" jsonschema:"Maximum entries to return (default 50, max 200)"`
-	Offset   *int64 `json:"offset,omitempty" jsonschema:"Entries to skip for pagination"`
+	Status    string `json:"status,omitempty" jsonschema:"Read status filter: unread, read, or removed. Omit for all entries"`
+	Starred   *bool  `json:"starred,omitempty" jsonschema:"If set, only return starred (true) or non-starred (false) entries."`
+	ReadLater *bool  `json:"read_later,omitempty" jsonschema:"If set, only return entries flagged read-later (true) or not (false). Combine with status=unread for the read-later view."`
+	FeedID    *int64 `json:"feed_id,omitempty" jsonschema:"Only entries from this feed ID."`
+	FolderID  *int64 `json:"folder_id,omitempty" jsonschema:"Only entries from feeds in this folder ID."`
+	Search    string `json:"search,omitempty" jsonschema:"Full-text search over entry titles and content."`
+	Source    string `json:"source,omitempty" jsonschema:"Where entries come from: feeds (your subscriptions) or follows (articles shared by people you follow)"`
+	Limit     *int64 `json:"limit,omitempty" jsonschema:"Maximum entries to return (default 50, max 200)"`
+	Offset    *int64 `json:"offset,omitempty" jsonschema:"Entries to skip for pagination"`
 }
 
 type getEntryArgs struct {
@@ -84,6 +85,11 @@ type toggleEntryStarredArgs struct {
 	Starred bool  `json:"starred" jsonschema:"True to star, false to unstar."`
 }
 
+type toggleEntryReadLaterArgs struct {
+	EntryID   int64 `json:"entry_id" jsonschema:"The entry ID, as returned by list_entries."`
+	ReadLater bool  `json:"read_later" jsonschema:"True to save for later, false to remove the read-later flag."`
+}
+
 type toggleEntryStarredByURLArgs struct {
 	ArticleURL  string `json:"article_url" jsonschema:"URL of the article to star or unstar."`
 	Starred     bool   `json:"starred" jsonschema:"True to star, false to unstar."`
@@ -99,15 +105,16 @@ type toggleEntryStarredByURLArgs struct {
 func registerEntries(s *mcpsdk.Server, c *sunred.ClientWithResponses) {
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "list_entries",
-		Description: "List entries (articles) from your feeds, filterable by read status (unread/read/removed), starred, feed, folder, source (your feeds vs. articles shared by people you follow), and full-text search. Use status=unread for your inbox.",
+		Description: "List entries (articles) from your feeds, filterable by read status (unread/read/removed), starred, read-later, feed, folder, source (your feeds vs. articles shared by people you follow), and full-text search. Use status=unread for your inbox, or read_later=true with status=unread for your read-later list.",
 		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in listEntriesArgs) (*mcpsdk.CallToolResult, any, error) {
 		params := &sunred.ListEntriesParams{
-			FeedId:   in.FeedID,
-			FolderId: in.FolderID,
-			Starred:  in.Starred,
-			Limit:    in.Limit,
-			Offset:   in.Offset,
+			FeedId:    in.FeedID,
+			FolderId:  in.FolderID,
+			Starred:   in.Starred,
+			ReadLater: in.ReadLater,
+			Limit:     in.Limit,
+			Offset:    in.Offset,
 		}
 		if in.Status != "" {
 			st, err := listEntriesStatus(in.Status)
@@ -203,6 +210,20 @@ func registerEntries(s *mcpsdk.Server, c *sunred.ClientWithResponses) {
 			return nil, nil, err
 		}
 		return nil, okResult(map[string]any{"entry_id": in.EntryID, "starred": in.Starred}), nil
+	})
+
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
+		Name:        "toggle_entry_read_later",
+		Description: "Save an entry for later or remove the read-later flag, by entry ID. Read-later is local to your account (not federated). Combine list_entries with read_later=true to see saved entries.",
+		Annotations: &mcpsdk.ToolAnnotations{IdempotentHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in toggleEntryReadLaterArgs) (*mcpsdk.CallToolResult, any, error) {
+		resp, err := c.ToggleEntryReadLaterWithResponse(ctx, in.EntryID, sunred.ToggleEntryReadLaterRequest{
+			ReadLater: in.ReadLater,
+		})
+		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
+			return nil, nil, err
+		}
+		return nil, okResult(map[string]any{"entry_id": in.EntryID, "read_later": in.ReadLater}), nil
 	})
 
 	mcpsdk.AddTool(s, &mcpsdk.Tool{

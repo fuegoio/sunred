@@ -82,13 +82,13 @@ func TestMCPStreamableHTTP(t *testing.T) {
 		}
 		tools[tool.Name] = true
 	}
-	for _, want := range []string{"list_entries", "get_entry", "update_entries", "list_feeds", "list_history", "health", "get_me"} {
+	for _, want := range []string{"list_entries", "get_entry", "update_entries", "toggle_entry_read_later", "list_feeds", "list_history", "health", "get_me"} {
 		if !tools[want] {
 			t.Errorf("tool %q not registered", want)
 		}
 	}
-	if len(tools) != 43 {
-		t.Errorf("registered %d tools, want 43", len(tools))
+	if len(tools) != 44 {
+		t.Errorf("registered %d tools, want 44", len(tools))
 	}
 
 	res, err := cs.CallTool(ctx, &mcpsdk.CallToolParams{
@@ -203,8 +203,8 @@ func TestMCPHandlerInProcess(t *testing.T) {
 		}
 		tools[tool.Name] = true
 	}
-	if len(tools) != 43 {
-		t.Errorf("registered %d tools, want 43", len(tools))
+	if len(tools) != 44 {
+		t.Errorf("registered %d tools, want 44", len(tools))
 	}
 	if !tools["health"] || !tools["list_entries"] {
 		t.Errorf("missing core tools: health=%v list_entries=%v", tools["health"], tools["list_entries"])
