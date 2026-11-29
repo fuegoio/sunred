@@ -67,7 +67,7 @@ const TOUR_STEPS = [
   {
     selector: '[data-onboarding="unread"]',
     title: "New articles land in Unread",
-    body: "Fresh posts from your feeds collect in Unread. All shows everything, and Starred keeps your favourites.",
+    body: "Fresh posts from your feeds collect in Unread. Bookmark one to keep it in Read later, or star it for Starred. All shows everything.",
   },
 ] as const;
 

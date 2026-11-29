@@ -817,14 +817,15 @@ func (a *API) registerEntryRoutes() {
 		Summary:     "List entries",
 		Tags:        []string{"entries"},
 	}, func(ctx context.Context, input *struct {
-		FeedID   int    `query:"feed_id" omitempty:""`
-		FolderID int    `query:"folder_id" omitempty:""`
-		Status   string `query:"status" enum:"unread,read,removed" omitempty:""`
-		Starred  bool   `query:"starred" omitempty:""`
-		Search   string `query:"search" omitempty:""`
-		Source   string `query:"source" enum:"feeds,follows" omitempty:""`
-		Limit    int    `query:"limit" default:"50" maximum:"200"`
-		Offset   int    `query:"offset" default:"0"`
+		FeedID    int    `query:"feed_id" omitempty:""`
+		FolderID  int    `query:"folder_id" omitempty:""`
+		Status    string `query:"status" enum:"unread,read,removed" omitempty:""`
+		Starred   bool   `query:"starred" omitempty:""`
+		ReadLater bool   `query:"read_later" omitempty:""`
+		Search    string `query:"search" omitempty:""`
+		Source    string `query:"source" enum:"feeds,follows" omitempty:""`
+		Limit     int    `query:"limit" default:"50" maximum:"200"`
+		Offset    int    `query:"offset" default:"0"`
 	}) (*EntryListOutput, error) {
 		userID := auth.UserIDFromCtx(ctx)
 		if input.Limit == 0 {
@@ -842,7 +843,11 @@ func (a *API) registerEntryRoutes() {
 		if input.Starred {
 			starred = &input.Starred
 		}
-		entries, err := a.store.ListEntries(ctx, userID, feedID, folderID, input.Status, starred, input.Search, input.Source, input.Limit, input.Offset)
+		var readLater *bool
+		if input.ReadLater {
+			readLater = &input.ReadLater
+		}
+		entries, err := a.store.ListEntries(ctx, userID, feedID, folderID, input.Status, starred, readLater, input.Search, input.Source, input.Limit, input.Offset)
 		if err != nil {
 			return nil, huma.Error500InternalServerError(err.Error())
 		}
@@ -958,6 +963,35 @@ func (a *API) registerEntryRoutes() {
 			return nil, huma.Error500InternalServerError(err.Error())
 		}
 		go a.ATProtoSyncStar(userID, entry, input.Body.Starred, rkey)
+		return nil, nil
+	})
+
+	huma.Register(a.huma, huma.Operation{
+		OperationID: "toggle-entry-read-later",
+		Method:      http.MethodPut,
+		Path:        "/v1/entries/{entryId}/read-later",
+		Summary:     "Toggle read-later on an entry (local only, not federated)",
+		Tags:        []string{"entries"},
+	}, func(ctx context.Context, input *struct {
+		EntryID int64 `path:"entryId"`
+		Body    struct {
+			ReadLater bool `json:"read_later"`
+		}
+	}) (*struct{}, error) {
+		userID := auth.UserIDFromCtx(ctx)
+		// Fetch first so an invisible or missing entry 404s instead of
+		// silently writing state for it.
+		entry, err := a.store.GetEntryByID(ctx, input.EntryID, userID)
+		if err != nil {
+			return nil, huma.Error500InternalServerError(err.Error())
+		}
+		if entry == nil {
+			return nil, huma.Error404NotFound("entry not found")
+		}
+		// Local-only flag: no ATProto sync, the relay never sees it.
+		if err := a.store.ToggleEntryReadLater(ctx, input.EntryID, userID, input.Body.ReadLater); err != nil {
+			return nil, huma.Error500InternalServerError(err.Error())
+		}
 		return nil, nil
 	})
 

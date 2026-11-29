@@ -88,13 +88,13 @@ func TestProcessFeed_NewEntryUnreadForSubscriber(t *testing.T) {
 
 	fid := feedID
 	// Unread feed surfaces the new entry.
-	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "unread", nil, "", "", 50, 0); err != nil {
+	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "unread", nil, nil, "", "", 50, 0); err != nil {
 		t.Fatalf("ListEntries unread: %v", err)
 	} else if !containsEntryByURL(entries, articleURL) {
 		t.Error("expected new entry to appear in the unread feed")
 	}
 	// Read feed does not.
-	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "read", nil, "", "", 50, 0); err != nil {
+	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "read", nil, nil, "", "", 50, 0); err != nil {
 		t.Fatalf("ListEntries read: %v", err)
 	} else if containsEntryByURL(entries, articleURL) {
 		t.Error("expected new entry to NOT appear in the read feed")
@@ -140,7 +140,7 @@ func TestSubscribeBacklogReadNewEntriesUnread(t *testing.T) {
 	fid := feedID
 
 	// Backlog article should be read.
-	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "read", nil, "", "", 50, 0); err != nil {
+	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "read", nil, nil, "", "", 50, 0); err != nil {
 		t.Fatalf("ListEntries read: %v", err)
 	} else if !containsEntryByURL(entries, backlogURL) {
 		t.Error("expected backlog article to be read after subscribe clear")
@@ -149,7 +149,7 @@ func TestSubscribeBacklogReadNewEntriesUnread(t *testing.T) {
 	}
 
 	// New article should be unread.
-	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "unread", nil, "", "", 50, 0); err != nil {
+	if entries, err := s.ListEntries(ctx, userID, &fid, nil, "unread", nil, nil, "", "", 50, 0); err != nil {
 		t.Fatalf("ListEntries unread: %v", err)
 	} else if !containsEntryByURL(entries, newURL) {
 		t.Error("expected new article to be unread after subscribe")

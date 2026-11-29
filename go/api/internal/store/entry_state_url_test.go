@@ -559,7 +559,7 @@ func TestListEntries_StarFromURLKeyedTable(t *testing.T) {
 
 	// ListEntries should show the entry as starred.
 	fid := feedID
-	entries, err := s.ListEntries(ctx, userID, &fid, nil, "", nil, "", "", 50, 0)
+	entries, err := s.ListEntries(ctx, userID, &fid, nil, "", nil, nil, "", "", 50, 0)
 	if err != nil {
 		t.Fatalf("ListEntries: %v", err)
 	}
@@ -593,7 +593,7 @@ func TestListEntries_ReadStatusFromURLKeyedTable(t *testing.T) {
 
 	// ListEntries should show the entry as read.
 	fid := feedID
-	entries, err := s.ListEntries(ctx, userID, &fid, nil, "", nil, "", "", 50, 0)
+	entries, err := s.ListEntries(ctx, userID, &fid, nil, "", nil, nil, "", "", 50, 0)
 	if err != nil {
 		t.Fatalf("ListEntries: %v", err)
 	}

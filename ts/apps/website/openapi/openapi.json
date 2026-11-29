@@ -446,6 +446,9 @@
                         "format": "date-time",
                         "type": "string"
                     },
+                    "read_later": {
+                        "type": "boolean"
+                    },
                     "repost_count": {
                         "format": "int64",
                         "type": "integer"
@@ -494,6 +497,7 @@
                     "url",
                     "status",
                     "starred",
+                    "read_later",
                     "published_at",
                     "changed_at",
                     "repost_count",
@@ -1150,6 +1154,27 @@
                     "article_url",
                     "title",
                     "shared_at"
+                ],
+                "type": "object"
+            },
+            "Toggle-entry-read-laterRequest": {
+                "additionalProperties": false,
+                "properties": {
+                    "$schema": {
+                        "description": "A URL to the JSON Schema for this object.",
+                        "examples": [
+                            "https://example.com/schemas/Toggle-entry-read-laterRequest.json"
+                        ],
+                        "format": "uri",
+                        "readOnly": true,
+                        "type": "string"
+                    },
+                    "read_later": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "read_later"
                 ],
                 "type": "object"
             },
@@ -2510,6 +2535,14 @@
                     {
                         "explode": false,
                         "in": "query",
+                        "name": "read_later",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "explode": false,
+                        "in": "query",
                         "name": "search",
                         "schema": {
                             "type": "string"
@@ -2720,6 +2753,51 @@
                     }
                 },
                 "summary": "Get an entry",
+                "tags": [
+                    "entries"
+                ]
+            }
+        },
+        "/v1/entries/{entryId}/read-later": {
+            "put": {
+                "operationId": "toggle-entry-read-later",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "entryId",
+                        "required": true,
+                        "schema": {
+                            "format": "int64",
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Toggle-entry-read-laterRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "default": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorModel"
+                                }
+                            }
+                        },
+                        "description": "Error"
+                    }
+                },
+                "summary": "Toggle read-later on an entry (local only, not federated)",
                 "tags": [
                     "entries"
                 ]

@@ -366,7 +366,7 @@ func TestShareArticle_NoDuplicateInSubscribedFeed(t *testing.T) {
 	}
 
 	// The unread feed should contain exactly one entry for this article.
-	entries, err := s.ListEntries(ctx, u, nil, nil, "unread", nil, "", "", 50, 0)
+	entries, err := s.ListEntries(ctx, u, nil, nil, "unread", nil, nil, "", "", 50, 0)
 	if err != nil {
 		t.Fatalf("ListEntries: %v", err)
 	}

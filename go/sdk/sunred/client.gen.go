@@ -257,6 +257,7 @@ type Entry struct {
 	Hash         string       `json:"hash"`
 	Id           int64        `json:"id"`
 	PublishedAt  time.Time    `json:"published_at"`
+	ReadLater    bool         `json:"read_later"`
 	RepostCount  int64        `json:"repost_count"`
 	ShareId      *int64       `json:"share_id,omitempty"`
 	SharedBy     *string      `json:"shared_by,omitempty"`
@@ -488,6 +489,15 @@ type SharedArticle struct {
 	UserId            int64      `json:"user_id"`
 }
 
+// ToggleEntryReadLaterRequest defines model for Toggle-entry-read-laterRequest.
+type ToggleEntryReadLaterRequest struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: https://example.com/schemas/Toggle-entry-read-laterRequest.json
+	Schema    *string `json:"$schema,omitempty"`
+	ReadLater bool    `json:"read_later"`
+}
+
 // ToggleEntryStarredByUrlRequest defines model for Toggle-entry-starred-by-urlRequest.
 type ToggleEntryStarredByUrlRequest struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -662,14 +672,15 @@ type DeviceStatusParams struct {
 
 // ListEntriesParams defines parameters for ListEntries.
 type ListEntriesParams struct {
-	FeedId   *int64                   `form:"feed_id,omitempty" json:"feed_id,omitempty"`
-	FolderId *int64                   `form:"folder_id,omitempty" json:"folder_id,omitempty"`
-	Status   *ListEntriesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
-	Starred  *bool                    `form:"starred,omitempty" json:"starred,omitempty"`
-	Search   *string                  `form:"search,omitempty" json:"search,omitempty"`
-	Source   *ListEntriesParamsSource `form:"source,omitempty" json:"source,omitempty"`
-	Limit    *int64                   `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset   *int64                   `form:"offset,omitempty" json:"offset,omitempty"`
+	FeedId    *int64                   `form:"feed_id,omitempty" json:"feed_id,omitempty"`
+	FolderId  *int64                   `form:"folder_id,omitempty" json:"folder_id,omitempty"`
+	Status    *ListEntriesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Starred   *bool                    `form:"starred,omitempty" json:"starred,omitempty"`
+	ReadLater *bool                    `form:"read_later,omitempty" json:"read_later,omitempty"`
+	Search    *string                  `form:"search,omitempty" json:"search,omitempty"`
+	Source    *ListEntriesParamsSource `form:"source,omitempty" json:"source,omitempty"`
+	Limit     *int64                   `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset    *int64                   `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ListEntriesParamsStatus defines parameters for ListEntries.
@@ -709,6 +720,9 @@ type UpdateEntryStatusByUrlJSONRequestBody = UpdateEntryStatusByUrlRequest
 
 // ToggleEntryStarredByUrlJSONRequestBody defines body for ToggleEntryStarredByUrl for application/json ContentType.
 type ToggleEntryStarredByUrlJSONRequestBody = ToggleEntryStarredByUrlRequest
+
+// ToggleEntryReadLaterJSONRequestBody defines body for ToggleEntryReadLater for application/json ContentType.
+type ToggleEntryReadLaterJSONRequestBody = ToggleEntryReadLaterRequest
 
 // ToggleEntryStarredJSONRequestBody defines body for ToggleEntryStarred for application/json ContentType.
 type ToggleEntryStarredJSONRequestBody = ToggleEntryStarredRequest
@@ -1008,6 +1022,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/entries/{entryId} (the `GetEntry` operationId).
 	GetEntry(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ToggleEntryReadLaterWithBody Toggle read-later on an entry (local only, not federated)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+	ToggleEntryReadLaterWithBody(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ToggleEntryReadLater Toggle read-later on an entry (local only, not federated)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+	ToggleEntryReadLater(ctx context.Context, entryId int64, body ToggleEntryReadLaterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ToggleEntryStarredWithBody Toggle starred on an entry
 	//
@@ -1762,6 +1790,40 @@ func (c *Client) ToggleEntryStarredByUrl(ctx context.Context, body ToggleEntrySt
 // Corresponds with GET /v1/entries/{entryId} (the `GetEntry` operationId).
 func (c *Client) GetEntry(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetEntryRequest(c.Server, entryId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ToggleEntryReadLaterWithBody Toggle read-later on an entry (local only, not federated)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+func (c *Client) ToggleEntryReadLaterWithBody(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewToggleEntryReadLaterRequestWithBody(c.Server, entryId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ToggleEntryReadLater Toggle read-later on an entry (local only, not federated)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+func (c *Client) ToggleEntryReadLater(ctx context.Context, entryId int64, body ToggleEntryReadLaterJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewToggleEntryReadLaterRequest(c.Server, entryId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3272,6 +3334,18 @@ func NewListEntriesRequest(server string, params *ListEntriesParams) (*http.Requ
 
 		}
 
+		if params.ReadLater != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "read_later", *params.ReadLater, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Search != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -3484,6 +3558,53 @@ func NewGetEntryRequest(server string, entryId int64) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewToggleEntryReadLaterRequest calls the generic ToggleEntryReadLater builder with application/json body
+func NewToggleEntryReadLaterRequest(server string, entryId int64, body ToggleEntryReadLaterJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewToggleEntryReadLaterRequestWithBody(server, entryId, "application/json", bodyReader)
+}
+
+// NewToggleEntryReadLaterRequestWithBody constructs an http.Request for the ToggleEntryReadLater method, with any body, and a specified content type
+func NewToggleEntryReadLaterRequestWithBody(server string, entryId int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "entryId", entryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/entries/%s/read-later", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -4681,6 +4802,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/entries/{entryId} (the `GetEntry` operationId).
 	GetEntryWithResponse(ctx context.Context, entryId int64, reqEditors ...RequestEditorFn) (*GetEntryResp, error)
+
+	// ToggleEntryReadLaterWithBodyWithResponse Toggle read-later on an entry (local only, not federated)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+	ToggleEntryReadLaterWithBodyWithResponse(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ToggleEntryReadLaterResp, error)
+
+	// ToggleEntryReadLaterWithResponse Toggle read-later on an entry (local only, not federated)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+	ToggleEntryReadLaterWithResponse(ctx context.Context, entryId int64, body ToggleEntryReadLaterJSONRequestBody, reqEditors ...RequestEditorFn) (*ToggleEntryReadLaterResp, error)
 
 	// ToggleEntryStarredWithBodyWithResponse Toggle starred on an entry
 	//
@@ -6173,6 +6308,47 @@ func (r GetEntryResp) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetEntryResp) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ToggleEntryReadLaterResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ToggleEntryReadLaterResp) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ToggleEntryReadLaterResp) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ToggleEntryReadLaterResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ToggleEntryReadLaterResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ToggleEntryReadLaterResp) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7827,6 +8003,32 @@ func (c *ClientWithResponses) GetEntryWithResponse(ctx context.Context, entryId 
 	return ParseGetEntryResp(rsp)
 }
 
+// ToggleEntryReadLaterWithBodyWithResponse Toggle read-later on an entry (local only, not federated)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+func (c *ClientWithResponses) ToggleEntryReadLaterWithBodyWithResponse(ctx context.Context, entryId int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ToggleEntryReadLaterResp, error) {
+	rsp, err := c.ToggleEntryReadLaterWithBody(ctx, entryId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseToggleEntryReadLaterResp(rsp)
+}
+
+// ToggleEntryReadLaterWithResponse Toggle read-later on an entry (local only, not federated)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/entries/{entryId}/read-later (the `ToggleEntryReadLater` operationId).
+func (c *ClientWithResponses) ToggleEntryReadLaterWithResponse(ctx context.Context, entryId int64, body ToggleEntryReadLaterJSONRequestBody, reqEditors ...RequestEditorFn) (*ToggleEntryReadLaterResp, error) {
+	rsp, err := c.ToggleEntryReadLater(ctx, entryId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseToggleEntryReadLaterResp(rsp)
+}
+
 // ToggleEntryStarredWithBodyWithResponse Toggle starred on an entry
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -9133,6 +9335,35 @@ func ParseGetEntryResp(rsp *http.Response) (*GetEntryResp, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseToggleEntryReadLaterResp parses an HTTP response from a ToggleEntryReadLaterWithResponse call
+func ParseToggleEntryReadLaterResp(rsp *http.Response) (*ToggleEntryReadLaterResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ToggleEntryReadLaterResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorModel

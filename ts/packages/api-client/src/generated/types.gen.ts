@@ -147,6 +147,7 @@ export type Entry = {
     hash: string;
     id: number;
     published_at: string;
+    read_later: boolean;
     repost_count: number;
     share_id?: number;
     shared_by?: string;
@@ -364,6 +365,14 @@ export type SharedArticle = {
     user_id: number;
 };
 
+export type ToggleEntryReadLaterRequest = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    read_later: boolean;
+};
+
 export type ToggleEntryStarredByUrlRequest = {
     /**
      * A URL to the JSON Schema for this object.
@@ -565,6 +574,7 @@ export type EntryWritable = {
     hash: string;
     id: number;
     published_at: string;
+    read_later: boolean;
     repost_count: number;
     share_id?: number;
     shared_by?: string;
@@ -708,6 +718,10 @@ export type SharedArticleWritable = {
     status?: string;
     title: string;
     user_id: number;
+};
+
+export type ToggleEntryReadLaterRequestWritable = {
+    read_later: boolean;
 };
 
 export type ToggleEntryStarredByUrlRequestWritable = {
@@ -1378,6 +1392,7 @@ export type ListEntriesData = {
         folder_id?: number;
         status?: 'unread' | 'read' | 'removed';
         starred?: boolean;
+        read_later?: boolean;
         search?: string;
         source?: 'feeds' | 'follows';
         limit?: number;
@@ -1505,6 +1520,33 @@ export type GetEntryResponses = {
 };
 
 export type GetEntryResponse = GetEntryResponses[keyof GetEntryResponses];
+
+export type ToggleEntryReadLaterData = {
+    body: ToggleEntryReadLaterRequestWritable;
+    path: {
+        entryId: number;
+    };
+    query?: never;
+    url: '/v1/entries/{entryId}/read-later';
+};
+
+export type ToggleEntryReadLaterErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type ToggleEntryReadLaterError = ToggleEntryReadLaterErrors[keyof ToggleEntryReadLaterErrors];
+
+export type ToggleEntryReadLaterResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type ToggleEntryReadLaterResponse = ToggleEntryReadLaterResponses[keyof ToggleEntryReadLaterResponses];
 
 export type ToggleEntryStarredData = {
     body: ToggleEntryStarredRequestWritable;
