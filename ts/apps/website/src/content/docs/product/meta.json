@@ -12,6 +12,7 @@
     "social",
     "---Interfaces---",
     "cli",
+    "mcp",
     "---Reference---",
     "authentication",
     "architecture"

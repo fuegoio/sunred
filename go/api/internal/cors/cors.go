@@ -10,7 +10,15 @@ var allowedHeaders = []string{
 	"Accept",
 	"Authorization",
 	"Content-Type",
+	"Mcp-Session-Id",
 	"X-Requested-With",
+}
+
+// exposedHeaders are response headers browser MCP clients need to read
+// (the session ID the streamable-HTTP transport assigns, and SSE resumption).
+var exposedHeaders = []string{
+	"Mcp-Session-Id",
+	"Last-Event-ID",
 }
 
 var allowedMethods = []string{
@@ -52,6 +60,7 @@ func Middleware(origins []string) func(http.Handler) http.Handler {
 			}
 			h.Set("Access-Control-Allow-Methods", strings.Join(allowedMethods, ", "))
 			h.Set("Access-Control-Allow-Headers", strings.Join(allowedHeaders, ", "))
+			h.Set("Access-Control-Expose-Headers", strings.Join(exposedHeaders, ", "))
 			h.Set("Access-Control-Max-Age", "86400")
 
 			if r.Method == http.MethodOptions {

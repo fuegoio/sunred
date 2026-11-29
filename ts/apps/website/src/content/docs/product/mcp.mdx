@@ -1,0 +1,86 @@
+---
+title: MCP server
+icon: bot
+description: Connect LLM clients to your Sunred instance over HTTP with OAuth.
+---
+
+The Sunred API server hosts an [MCP](https://modelcontextprotocol.io) (Model
+Context Protocol) endpoint at `POST /mcp`, using the streamable HTTP
+transport. LLM clients like Claude Desktop, Cursor, or Claude Code can connect
+to it directly and work with your feeds: list unread articles, read them,
+mark them read or starred, manage subscriptions and folders, browse your read
+history, and use the social timeline.
+
+There's nothing extra to install — the endpoint runs inside the API server
+you're already running.
+
+## Connect an LLM client
+
+Point your client at your instance's MCP URL. For example, in
+`claude_desktop_config.json` or `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "sunred": {
+      "type": "http",
+      "url": "https://api.your-instance.com/mcp",
+      "headers": {
+        "Authorization": "Bearer pla_your-token"
+      }
+    }
+  }
+}
+```
+
+### Get a token with OAuth
+
+Instead of pasting a token, MCP clients can sign in through OAuth. The API
+publishes standard discovery documents, so clients find the flow on their
+own:
+
+- `/.well-known/oauth-protected-resource` points at this API as the
+  protected resource and at itself as the authorization server
+- `/.well-known/oauth-authorization-server` advertises the device flow:
+  `POST /auth/device/code` to start it, `POST /auth/device/token` to poll for
+  the result
+
+You approve the device once in the web UI at the verification URL (the same
+confirmation page the CLI uses), and the client receives a bearer token it
+sends on every `/mcp` request. Device-flow tokens expire after 14 days and
+show up in **Settings → Tokens** labeled `CLI (device flow)`.
+
+Alternatively, create a non-expiring token yourself in **Settings → Tokens**
+and paste it into the client config as shown above. Treat tokens like
+passwords: anyone holding one acts as you.
+
+If you self-host: make sure `SUNRED_BASE_URL` is set to the public URL of the
+API (see [server configuration](/docs/self-hosting/configuration)), because
+the discovery documents are built from it.
+
+## Ask your assistant
+
+Once connected, the server advertises 44 tools. In plain language:
+
+- "What's unread in my feeds?" — `list_entries` with `status=unread`
+- "Summarize the top 5 unread articles from my Tech folder" — `list_entries`
+  filtered by `folder_id`, then `get_entry` for the content
+- "Mark those as read" — `update_entries` with `status=read`
+- "Star anything mentioning Go 1.26" — `list_entries` with `search`, then
+  `toggle_entry_starred`
+- "What's in my read later list?" — `list_entries` with `read_later=true`
+  (and `status=unread` for saved-but-unread)
+- "Save this for later" — `toggle_entry_read_later` with `read_later=true`
+- "What did I read this week?" — `list_history`
+- "Subscribe to example.com/blog and put it in my Reading folder" —
+  `preview_feed`, then `create_feed`
+- "What's new from people I follow?" — `social_timeline`, or
+  `list_entries` with `source=follows`
+
+Read-state changes are real: marking an entry read through the assistant
+updates your unread counts everywhere, including the web UI and TUI. Each MCP
+session is bound to the user whose token opened it — one client, one
+account's data.
+
+Device-flow login, avatar uploads, and account deletion are deliberately not
+exposed as tools; those stay in the web UI and CLI.
