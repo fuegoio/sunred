@@ -1,9 +1,9 @@
-package server
+package mcp
 
 import (
 	"context"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fuegoio/sunred/go/sdk/sunred"
 )
@@ -13,12 +13,12 @@ type listHistoryArgs struct {
 	Offset *int64 `json:"offset,omitempty" jsonschema:"Entries to skip for pagination"`
 }
 
-func registerHistory(s *mcp.Server, c *sunred.ClientWithResponses) {
-	mcp.AddTool(s, &mcp.Tool{
+func registerHistory(s *mcpsdk.Server, c *sunred.ClientWithResponses) {
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "list_history",
 		Description: "List your read history: entries you opened or marked read, most recent first.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listHistoryArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in listHistoryArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ListHistoryWithResponse(ctx, &sunred.ListHistoryParams{
 			Limit:  in.Limit,
 			Offset: in.Offset,

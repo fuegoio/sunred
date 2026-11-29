@@ -32,6 +32,12 @@ Browser ──session cookie──> API (huma REST + plain OAuth handlers)
    subscriptions and folders.
 4. **Social** — users set a handle, follow other users, share articles to a
    social timeline, and see entries from people they follow.
+5. **MCP** — serves an MCP endpoint at `POST /mcp` (streamable HTTP) so LLM
+   clients can use the whole API as tools. Authenticated like the REST API
+   (bearer tokens from the OAuth device flow or web sessions); OAuth discovery
+   documents live at `/.well-known/oauth-protected-resource` and
+   `/.well-known/oauth-authorization-server`. Each MCP session's tools call
+   back into this API in-process as the session's user (`internal/mcp`).
 5. **Replicates** follows, shares, and feed subscriptions as
    `io.sunred.*` records to the user's PDS, and (optionally) consumes a
    relay WebSocket to backfill and live-fan-out cross-instance activity.
@@ -61,6 +67,7 @@ go/api/
 ├── internal/
 │   ├── api/                        # HTTP layer (huma REST + plain OAuth/device handlers)
 │   │   ├── api.go                  # API struct, route registration, feed subscription flow
+│   │   ├── mcp.go                  # /mcp streamable-HTTP handler (in-process tool calls)
 │   │   ├── atproto.go              # PDS record side-effects + relay XRPC calls
 │   │   ├── device.go              # RFC 8628 device authorization flow
 │   │   ├── oauth_handlers.go       # ATProto OAuth login/callback/signout (plain http)
@@ -75,6 +82,7 @@ go/api/
 │   │   ├── writer.go               # Writer: Put/Delete follow/share/feedSubscription
 │   │   └── xrpc.go                 # standalone thin XRPC client (relay calls, tests)
 │   ├── auth/                       # session cookies + bearer token middleware
+│   ├── mcp/                        # MCP tools over the REST API (modelcontextprotocol/go-sdk)
 │   ├── config/config.go            # env-based configuration
 │   ├── cors/cors.go                # origin allowlist middleware
 │   ├── httplog/httplog.go          # request logging middleware (slog)

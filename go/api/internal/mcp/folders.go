@@ -1,9 +1,9 @@
-package server
+package mcp
 
 import (
 	"context"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fuegoio/sunred/go/sdk/sunred"
 )
@@ -23,12 +23,12 @@ type updateFolderArgs struct {
 	ParentID *int64 `json:"parent_id,omitempty" jsonschema:"Move the folder inside this parent folder."`
 }
 
-func registerFolders(s *mcp.Server, c *sunred.ClientWithResponses) {
-	mcp.AddTool(s, &mcp.Tool{
+func registerFolders(s *mcpsdk.Server, c *sunred.ClientWithResponses) {
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "list_folders",
 		Description: "List all folders used to organize feed subscriptions.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ListFoldersWithResponse(ctx)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -36,10 +36,10 @@ func registerFolders(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "create_folder",
 		Description: "Create a folder to organize feeds, optionally nested inside a parent folder.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createFolderArgs) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in createFolderArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.CreateFolderWithResponse(ctx, sunred.CreateFolderJSONRequestBody{
 			Title:    in.Title,
 			ParentId: in.ParentID,
@@ -50,11 +50,11 @@ func registerFolders(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "update_folder",
 		Description: "Rename a folder or move it inside a different parent folder.",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateFolderArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{IdempotentHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in updateFolderArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.UpdateFolderWithResponse(ctx, in.FolderID, sunred.UpdateFolderJSONRequestBody{
 			Title:    in.Title,
 			ParentId: in.ParentID,
@@ -65,11 +65,11 @@ func registerFolders(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "delete_folder",
 		Description: "Delete a folder. Feeds in it are not unsubscribed; they move to the root.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in folderIDArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: boolPtr(true)},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in folderIDArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.DeleteFolderWithResponse(ctx, in.FolderID)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err

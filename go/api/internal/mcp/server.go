@@ -1,11 +1,12 @@
-// Package server implements the Sunred MCP server: it exposes a Sunred
-// instance's REST API as MCP tools over stdio.
-package server
+// Package mcp implements the Sunred MCP server: it exposes the Sunred REST
+// API as MCP tools, served over the streamable HTTP transport by the API
+// server itself.
+package mcp
 
 import (
 	"fmt"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fuegoio/sunred/go/sdk/sunred"
 )
@@ -14,8 +15,8 @@ import (
 const version = "v0.1.0"
 
 // New creates the MCP server that exposes the Sunred API reachable through c.
-func New(c *sunred.ClientWithResponses) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{
+func New(c *sunred.ClientWithResponses) *mcpsdk.Server {
+	s := mcpsdk.NewServer(&mcpsdk.Implementation{
 		Name:        "sunred-mcp",
 		Title:       "Sunred",
 		Version:     version,

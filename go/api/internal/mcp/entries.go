@@ -1,11 +1,11 @@
-package server
+package mcp
 
 import (
 	"context"
 	"fmt"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fuegoio/sunred/go/sdk/sunred"
 )
@@ -85,23 +85,23 @@ type toggleEntryStarredArgs struct {
 }
 
 type toggleEntryStarredByURLArgs struct {
-	ArticleURL  string  `json:"article_url" jsonschema:"URL of the article to star or unstar."`
-	Starred     bool    `json:"starred" jsonschema:"True to star, false to unstar."`
-	Title       string  `json:"title,omitempty" jsonschema:"Article title, required when starring an article that is not in any of your feeds."`
-	Author      string  `json:"author,omitempty" jsonschema:"Article author."`
-	Description string  `json:"description,omitempty" jsonschema:"Article description or summary."`
-	FeedURL     string  `json:"feed_url,omitempty" jsonschema:"URL of the feed the article came from."`
-	FeedSiteURL string  `json:"feed_site_url,omitempty" jsonschema:"Homepage URL of the feed's site."`
-	FeedTitle   string  `json:"feed_title,omitempty" jsonschema:"Title of the feed the article came from."`
-	PublishedAt string  `json:"published_at,omitempty" jsonschema:"Article publication time, RFC 3339 (e.g. 2025-01-02T15:04:05Z)."`
+	ArticleURL  string `json:"article_url" jsonschema:"URL of the article to star or unstar."`
+	Starred     bool   `json:"starred" jsonschema:"True to star, false to unstar."`
+	Title       string `json:"title,omitempty" jsonschema:"Article title, required when starring an article that is not in any of your feeds."`
+	Author      string `json:"author,omitempty" jsonschema:"Article author."`
+	Description string `json:"description,omitempty" jsonschema:"Article description or summary."`
+	FeedURL     string `json:"feed_url,omitempty" jsonschema:"URL of the feed the article came from."`
+	FeedSiteURL string `json:"feed_site_url,omitempty" jsonschema:"Homepage URL of the feed's site."`
+	FeedTitle   string `json:"feed_title,omitempty" jsonschema:"Title of the feed the article came from."`
+	PublishedAt string `json:"published_at,omitempty" jsonschema:"Article publication time, RFC 3339 (e.g. 2025-01-02T15:04:05Z)."`
 }
 
-func registerEntries(s *mcp.Server, c *sunred.ClientWithResponses) {
-	mcp.AddTool(s, &mcp.Tool{
+func registerEntries(s *mcpsdk.Server, c *sunred.ClientWithResponses) {
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "list_entries",
 		Description: "List entries (articles) from your feeds, filterable by read status (unread/read/removed), starred, feed, folder, source (your feeds vs. articles shared by people you follow), and full-text search. Use status=unread for your inbox.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listEntriesArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in listEntriesArgs) (*mcpsdk.CallToolResult, any, error) {
 		params := &sunred.ListEntriesParams{
 			FeedId:   in.FeedID,
 			FolderId: in.FolderID,
@@ -135,11 +135,11 @@ func registerEntries(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "get_entry",
 		Description: "Get a single entry by ID, including its full description/content.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getEntryArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in getEntryArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.GetEntryWithResponse(ctx, in.EntryID)
 		if err := checkErr(err, resp, resp.ApplicationproblemJSONDefault); err != nil {
 			return nil, nil, err
@@ -147,11 +147,11 @@ func registerEntries(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, *resp.JSON200, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "update_entries",
 		Description: "Set the read status of one or more entries by ID, e.g. mark them read, unread, or removed.",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateEntriesArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{IdempotentHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in updateEntriesArgs) (*mcpsdk.CallToolResult, any, error) {
 		st, err := updateStatus(in.Status)
 		if err != nil {
 			return nil, nil, err
@@ -171,11 +171,11 @@ func registerEntries(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, okResult(map[string]any{"entry_ids": in.EntryIDs, "status": in.Status}), nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "update_entry_status_by_url",
 		Description: "Set the read status of an article by its URL (works for articles from followed users too, not just your feeds).",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateEntryStatusByURLArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{IdempotentHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in updateEntryStatusByURLArgs) (*mcpsdk.CallToolResult, any, error) {
 		st, err := statusByURL(in.Status)
 		if err != nil {
 			return nil, nil, err
@@ -191,11 +191,11 @@ func registerEntries(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, okResult(map[string]any{"article_url": in.ArticleURL, "status": in.Status}), nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "toggle_entry_starred",
 		Description: "Star or unstar an entry by ID (bookmark it).",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in toggleEntryStarredArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{IdempotentHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in toggleEntryStarredArgs) (*mcpsdk.CallToolResult, any, error) {
 		resp, err := c.ToggleEntryStarredWithResponse(ctx, in.EntryID, sunred.ToggleEntryStarredRequest{
 			Starred: in.Starred,
 		})
@@ -205,11 +205,11 @@ func registerEntries(s *mcp.Server, c *sunred.ClientWithResponses) {
 		return nil, okResult(map[string]any{"entry_id": in.EntryID, "starred": in.Starred}), nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "toggle_entry_starred_by_url",
 		Description: "Star or unstar an article by its URL. For articles not in your feeds, also pass title (and optionally author, description, feed info, published_at) so the star can be materialized on other instances.",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in toggleEntryStarredByURLArgs) (*mcp.CallToolResult, any, error) {
+		Annotations: &mcpsdk.ToolAnnotations{IdempotentHint: true},
+	}, func(ctx context.Context, _ *mcpsdk.CallToolRequest, in toggleEntryStarredByURLArgs) (*mcpsdk.CallToolResult, any, error) {
 		publishedAt, err := parsePublishedAt(in.PublishedAt)
 		if err != nil {
 			return nil, nil, err
