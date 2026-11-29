@@ -43,8 +43,9 @@ type Feed struct {
 }
 
 // Entry is a single article/item belonging to a global feed. Read state lives
-// in entry_read_status and star state in entry_stars, both per-user and keyed
-// by article URL; absent state means unread/unstarred. Feed is the nested
+// in entry_read_status, star state in entry_stars, and the local-only
+// read-later flag in entry_read_later — all per-user and keyed by article URL;
+// absent state means unread/unstarred/not-saved. Feed is the nested
 // global source feed (joined on read) so a consumer can render the source
 // feed and offer a subscribe affordance without an extra lookup, including
 // for shares from feeds the viewer doesn't subscribe to. SharedBy/SharedByName
@@ -62,6 +63,7 @@ type Entry struct {
 	Description  string      `json:"description,omitempty"`
 	Status       string      `json:"status"`
 	Starred      bool        `json:"starred"`
+	ReadLater    bool        `json:"read_later"`
 	PublishedAt  time.Time   `json:"published_at"`
 	ChangedAt    time.Time   `json:"changed_at"`
 	Tags         []string    `json:"tags,omitempty"`

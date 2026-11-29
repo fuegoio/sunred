@@ -351,14 +351,15 @@ func visibleEntryFilter(userID int) string {
 
 // ListEntries returns entries visible to the user — entries from feeds they
 // subscribe to, UNION entries shared by users they follow — with per-user
-// read state from entry_read_status and star state from entry_stars, both
-// joined by article URL. Filters: feed, folder (subscription folder), status,
-// starred, full-text search, source (feeds = own subscriptions only,
+// read state from entry_read_status, star state from entry_stars, and the
+// local-only read-later flag from entry_read_later, all joined by article
+// URL. Filters: feed, folder (subscription folder), status, starred,
+// read-later, full-text search, source (feeds = own subscriptions only,
 // follows = shared by followed users only). Paginated.
-func (s *Store) ListEntries(ctx context.Context, userID int, feedID *int, folderID *int, status string, starred *bool, search string, source string, limit, offset int) ([]Entry, error) {
+func (s *Store) ListEntries(ctx context.Context, userID int, feedID *int, folderID *int, status string, starred *bool, readLater *bool, search string, source string, limit, offset int) ([]Entry, error) {
 	q := `SELECT e.id, e.feed_id, e.hash, e.title, e.url, e.comments_url,
 	             e.author, '' AS content, LEFT(e.description, 400) AS description,
-	             COALESCE(rs.status, 'read'), (es.article_url IS NOT NULL),
+	             COALESCE(rs.status, 'read'), (es.article_url IS NOT NULL), (erl.article_url IS NOT NULL),
 	             e.published_at, GREATEST(COALESCE(rs.changed_at, e.created_at), COALESCE(es.starred_at, e.created_at)), e.tags,
 	             f.id, f.feed_url, f.site_url, COALESCE(s.title_override, f.title), f.description,
 	             f.etag_header, f.last_modified_header, f.parsing_error, f.parsing_error_count,
@@ -371,6 +372,7 @@ func (s *Store) ListEntries(ctx context.Context, userID int, feedID *int, folder
 	      LEFT JOIN subscriptions s ON s.feed_id = f.id AND s.user_id = $1
 	      LEFT JOIN entry_read_status rs ON rs.user_id = $1 AND rs.article_url = e.url
 	      LEFT JOIN entry_stars es ON es.user_id = $1 AND es.article_url = e.url
+	      LEFT JOIN entry_read_later erl ON erl.user_id = $1 AND erl.article_url = e.url
 	      LEFT JOIN LATERAL (
 	        SELECT sa.user_id, sa.entry_id FROM shared_articles sa
 	        JOIN user_follows uf ON uf.followee_id = sa.user_id AND uf.follower_id = $1
@@ -419,6 +421,11 @@ func (s *Store) ListEntries(ctx context.Context, userID int, feedID *int, folder
 		args = append(args, *starred)
 		argIdx++
 	}
+	if readLater != nil {
+		q += fmt.Sprintf(" AND (erl.article_url IS NOT NULL) = $%d", argIdx)
+		args = append(args, *readLater)
+		argIdx++
+	}
 	if search != "" {
 		q += fmt.Sprintf(" AND e.document @@ plainto_tsquery($%d)", argIdx)
 		args = append(args, search)
@@ -438,7 +445,7 @@ func (s *Store) ListEntries(ctx context.Context, userID int, feedID *int, folder
 		var e Entry
 		var f Feed
 		if err := rows.Scan(&e.ID, &e.FeedID, &e.Hash, &e.Title, &e.URL, &e.CommentsURL,
-			&e.Author, &e.Content, &e.Description, &e.Status, &e.Starred,
+			&e.Author, &e.Content, &e.Description, &e.Status, &e.Starred, &e.ReadLater,
 			&e.PublishedAt, &e.ChangedAt, pq.Array(&e.Tags),
 			&f.ID, &f.FeedURL, &f.SiteURL, &f.Title, &f.Description,
 			&f.EtagHeader, &f.LastModified, &f.ParsingError, &f.ParsingErrorCount,
@@ -461,7 +468,7 @@ func (s *Store) GetEntryByID(ctx context.Context, id int64, userID int) (*Entry,
 	err := s.DB.QueryRowContext(ctx,
 		`SELECT e.id, e.feed_id, e.hash, e.title, e.url, e.comments_url,
 		        e.author, '' AS content, LEFT(e.description, 400) AS description,
-		        COALESCE(rs.status, 'read'), (es.article_url IS NOT NULL),
+		        COALESCE(rs.status, 'read'), (es.article_url IS NOT NULL), (erl.article_url IS NOT NULL),
 		        e.published_at, GREATEST(COALESCE(rs.changed_at, e.created_at), COALESCE(es.starred_at, e.created_at)), e.tags,
 		        f.id, f.feed_url, f.site_url, COALESCE(s.title_override, f.title), f.description,
 		        f.etag_header, f.last_modified_header, f.parsing_error, f.parsing_error_count,
@@ -474,6 +481,7 @@ func (s *Store) GetEntryByID(ctx context.Context, id int64, userID int) (*Entry,
 		 LEFT JOIN subscriptions s ON s.feed_id = f.id AND s.user_id = $2
 		 LEFT JOIN entry_read_status rs ON rs.user_id = $2 AND rs.article_url = e.url
 		 LEFT JOIN entry_stars es ON es.user_id = $2 AND es.article_url = e.url
+		 LEFT JOIN entry_read_later erl ON erl.user_id = $2 AND erl.article_url = e.url
 		 LEFT JOIN LATERAL (
 		   SELECT sa.user_id FROM shared_articles sa
 		   JOIN user_follows uf ON uf.followee_id = sa.user_id AND uf.follower_id = $2
@@ -483,7 +491,7 @@ func (s *Store) GetEntryByID(ctx context.Context, id int64, userID int) (*Entry,
 		 LEFT JOIN shared_articles my_sa ON my_sa.user_id = $2 AND my_sa.article_url = e.url
 		 WHERE e.id = $1 AND (`+visibleEntryFilter(userID)+`)`, id, userID,
 	).Scan(&e.ID, &e.FeedID, &e.Hash, &e.Title, &e.URL, &e.CommentsURL,
-		&e.Author, &e.Content, &e.Description, &e.Status, &e.Starred,
+		&e.Author, &e.Content, &e.Description, &e.Status, &e.Starred, &e.ReadLater,
 		&e.PublishedAt, &e.ChangedAt, pq.Array(&e.Tags),
 		&f.ID, &f.FeedURL, &f.SiteURL, &f.Title, &f.Description,
 		&f.EtagHeader, &f.LastModified, &f.ParsingError, &f.ParsingErrorCount,
@@ -515,7 +523,7 @@ func (s *Store) ListHistory(ctx context.Context, userID int, limit, offset int) 
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT e.id, e.feed_id, e.hash, e.title, e.url, e.comments_url,
 		       e.author, '' AS content, LEFT(e.description, 400) AS description,
-		       COALESCE(rs.status, 'read'), (es.article_url IS NOT NULL),
+		       COALESCE(rs.status, 'read'), (es.article_url IS NOT NULL), (erl.article_url IS NOT NULL),
 		       e.published_at, rs.changed_at, e.tags,
 		       f.id, f.feed_url, f.site_url, COALESCE(s.title_override, f.title), f.description,
 		       f.etag_header, f.last_modified_header, f.parsing_error, f.parsing_error_count,
@@ -533,6 +541,7 @@ func (s *Store) ListHistory(ctx context.Context, userID int, limit, offset int) 
 		JOIN feeds f ON f.id = e.feed_id
 		LEFT JOIN subscriptions s ON s.feed_id = f.id AND s.user_id = $1
 		LEFT JOIN entry_stars es ON es.user_id = $1 AND es.article_url = rs.article_url
+		LEFT JOIN entry_read_later erl ON erl.user_id = $1 AND erl.article_url = rs.article_url
 		LEFT JOIN LATERAL (
 		  SELECT sa.user_id, sa.entry_id FROM shared_articles sa
 		  JOIN user_follows uf ON uf.followee_id = sa.user_id AND uf.follower_id = $1
@@ -553,7 +562,7 @@ func (s *Store) ListHistory(ctx context.Context, userID int, limit, offset int) 
 		var e Entry
 		var f Feed
 		if err := rows.Scan(&e.ID, &e.FeedID, &e.Hash, &e.Title, &e.URL, &e.CommentsURL,
-			&e.Author, &e.Content, &e.Description, &e.Status, &e.Starred,
+			&e.Author, &e.Content, &e.Description, &e.Status, &e.Starred, &e.ReadLater,
 			&e.PublishedAt, &e.ChangedAt, pq.Array(&e.Tags),
 			&f.ID, &f.FeedURL, &f.SiteURL, &f.Title, &f.Description,
 			&f.EtagHeader, &f.LastModified, &f.ParsingError, &f.ParsingErrorCount,
@@ -670,6 +679,31 @@ func (s *Store) ToggleEntryStarred(ctx context.Context, id int64, userID int, st
 	}
 	_, err := s.DB.ExecContext(ctx,
 		`DELETE FROM entry_stars
+		 WHERE user_id = $2
+		   AND article_url = (SELECT e.url FROM entries e WHERE e.id = $1)`,
+		id, userID)
+	return err
+}
+
+// ToggleEntryReadLater saves an entry to, or removes it from, the user's
+// read-later list. Unlike stars this is local-only: no ATProto record is
+// written, so nothing is federated. Save = upsert into entry_read_later keyed
+// by (user_id, article_url); remove = delete the row.
+func (s *Store) ToggleEntryReadLater(ctx context.Context, id int64, userID int, readLater bool) error {
+	if readLater {
+		_, err := s.DB.ExecContext(ctx,
+			`INSERT INTO entry_read_later (user_id, article_url, entry_id, saved_at)
+			 SELECT $2, e.url, e.id, NOW()
+			 FROM entries e
+			 WHERE e.id = $1 AND (`+visibleEntryFilter(userID)+`)
+			 ON CONFLICT (user_id, article_url) DO UPDATE
+			   SET entry_id = COALESCE(entry_read_later.entry_id, EXCLUDED.entry_id),
+			       saved_at = NOW()`,
+			id, userID)
+		return err
+	}
+	_, err := s.DB.ExecContext(ctx,
+		`DELETE FROM entry_read_later
 		 WHERE user_id = $2
 		   AND article_url = (SELECT e.url FROM entries e WHERE e.id = $1)`,
 		id, userID)

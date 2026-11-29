@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { motion } from "motion/react";
 import { MessageSquare, FolderDown } from "lucide-react";
 import { StarToggle } from "@/components/star-toggle";
+import { ReadLaterToggle } from "@/components/read-later-toggle";
 import { ShareToggle } from "@/components/share-toggle";
 import { FeedIcon } from "@/components/feed-icon";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -366,6 +367,17 @@ export function EntryCard({
         />
         {(entry.star_count ?? 0) > 0 && (
           <span className="text-sm text-muted-foreground">{entry.star_count}</span>
+        )}
+        {/* Save-for-later only makes sense on unread articles, and preview
+         * items have no local entry to flag (entryId 0), so the button is
+         * hidden in preview mode and on read entries. */}
+        {!preview && unread && (
+          <ReadLaterToggle
+            entryId={entry.id}
+            readLater={entry.read_later}
+            size="icon-sm"
+            className="ml-2"
+          />
         )}
         {canSubscribeSource && (
           <button

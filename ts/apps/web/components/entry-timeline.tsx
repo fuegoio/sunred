@@ -29,6 +29,7 @@ export type EntryFilter = {
   folder_id?: number;
   status?: "unread" | "read" | "removed";
   starred?: boolean;
+  read_later?: boolean;
   search?: string;
   source?: "feeds" | "follows";
 };
@@ -41,11 +42,16 @@ const PAGE_SIZE = 50;
  * would vanish on the next background refetch (30s interval or returning to
  * the tab) instead of staying visible and dimmed until a full page reload.
  */
-function mergeSessionRead(fresh: Entry[]): Entry[] {
+function mergeSessionRead(fresh: Entry[], filter: EntryFilter): Entry[] {
   const sessionRead = getReadSessionEntries();
   if (sessionRead.length === 0) return fresh;
   const freshIds = new Set(fresh.map((e) => e.id));
-  const kept = sessionRead.filter((e) => !freshIds.has(e.id));
+  // Only re-insert session-read rows that still match the view's other
+  // filters — on the Read later view a just-read row that isn't saved for
+  // later must not bleed in from the Unread view's session store.
+  const kept = sessionRead.filter(
+    (e) => !freshIds.has(e.id) && (!filter.read_later || e.read_later),
+  );
   if (kept.length === 0) return fresh;
   return [...fresh, ...kept].sort((a, b) => b.published_at.localeCompare(a.published_at));
 }
@@ -58,9 +64,9 @@ function mergeSessionRead(fresh: Entry[]): Entry[] {
  * Pass `emptyVariant="celebration"` for the "all caught up" unread empty state —
  * it renders a lighter, warmer state without a subscribe CTA.
  *
- * Pass `animateExit` on filtered views (unread, starred) so entries that leave
- * the filter after a mutation animate out with a height-collapse + fade instead
- * of disappearing instantly.
+ * Pass `animateExit` on filtered views (unread, starred, read later) so entries
+ * that leave the filter after a mutation animate out with a height-collapse +
+ * fade instead of disappearing instantly.
  */
 export function EntryTimeline({
   filter,
@@ -135,7 +141,7 @@ export function EntryTimeline({
   // page reload (which wipes the session store). Other views have no status
   // filter, so read entries are fetched normally and need no merge.
   const entries =
-    filter.status === "unread" ? mergeSessionRead(fresh) : fresh;
+    filter.status === "unread" ? mergeSessionRead(fresh, filter) : fresh;
 
   if (isLoading) {
     return (

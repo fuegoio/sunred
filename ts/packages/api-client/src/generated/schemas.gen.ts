@@ -459,6 +459,9 @@ export const EntrySchema = {
             format: 'date-time',
             type: 'string'
         },
+        read_later: {
+            type: 'boolean'
+        },
         repost_count: {
             format: 'int64',
             type: 'integer'
@@ -507,6 +510,7 @@ export const EntrySchema = {
         'url',
         'status',
         'starred',
+        'read_later',
         'published_at',
         'changed_at',
         'repost_count',
@@ -1177,6 +1181,28 @@ export const SharedArticleSchema = {
         'article_url',
         'title',
         'shared_at'
+    ],
+    type: 'object'
+} as const;
+
+export const Toggle_entry_read_laterRequestSchema = {
+    additionalProperties: false,
+    properties: {
+        $schema: {
+            description: 'A URL to the JSON Schema for this object.',
+            examples: [
+                'https://example.com/schemas/Toggle-entry-read-laterRequest.json'
+            ],
+            format: 'uri',
+            readOnly: true,
+            type: 'string'
+        },
+        read_later: {
+            type: 'boolean'
+        }
+    },
+    required: [
+        'read_later'
     ],
     type: 'object'
 } as const;
@@ -1868,6 +1894,9 @@ export const EntryWritableSchema = {
             format: 'date-time',
             type: 'string'
         },
+        read_later: {
+            type: 'boolean'
+        },
         repost_count: {
             format: 'int64',
             type: 'integer'
@@ -1916,6 +1945,7 @@ export const EntryWritableSchema = {
         'url',
         'status',
         'starred',
+        'read_later',
         'published_at',
         'changed_at',
         'repost_count',
@@ -2419,6 +2449,19 @@ export const SharedArticleWritableSchema = {
         'article_url',
         'title',
         'shared_at'
+    ],
+    type: 'object'
+} as const;
+
+export const Toggle_entry_read_laterRequestWritableSchema = {
+    additionalProperties: false,
+    properties: {
+        read_later: {
+            type: 'boolean'
+        }
+    },
+    required: [
+        'read_later'
     ],
     type: 'object'
 } as const;
