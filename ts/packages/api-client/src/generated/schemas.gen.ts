@@ -1411,6 +1411,10 @@ export const UpdateFeedInputBodySchema = {
             readOnly: true,
             type: 'string'
         },
+        feed_url: {
+            maxLength: 2048,
+            type: 'string'
+        },
         folder_id: {
             format: 'int64',
             type: 'integer'
@@ -2616,6 +2620,10 @@ export const Update_entry_status_by_urlRequestWritableSchema = {
 export const UpdateFeedInputBodyWritableSchema = {
     additionalProperties: false,
     properties: {
+        feed_url: {
+            maxLength: 2048,
+            type: 'string'
+        },
         folder_id: {
             format: 'int64',
             type: 'integer'
