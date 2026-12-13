@@ -283,3 +283,45 @@ func TestListEntries_FeedTitleOverride(t *testing.T) {
 		t.Fatal("expected an entry for the overridden feed")
 	}
 }
+
+// TestUpdateFeedURL verifies that changing a feed's URL persists the new URL,
+// resets the fetch state so the worker re-fetches, and rejects URLs already
+// used by another feed.
+func TestUpdateFeedURL(t *testing.T) {
+	s := testDB(t)
+	ctx := context.Background()
+
+	userID := seedUser(t, s, "feed-url@example.com")
+	feedID := seedFeed(t, s, userID, nil, "Movable Feed")
+	otherFeedID := seedFeed(t, s, userID, nil, "Other Feed")
+
+	if _, err := s.DB.Exec(
+		`UPDATE feeds SET etag_header = 'etag-1', parsing_error = 'boom', parsing_error_count = 3,
+		 next_check_at = NOW() + INTERVAL '1 hour' WHERE id = $1`, feedID,
+	); err != nil {
+		t.Fatalf("seed fetch state: %v", err)
+	}
+
+	if err := s.UpdateFeedURL(ctx, feedID, "https://example.com/new-feed.xml"); err != nil {
+		t.Fatalf("UpdateFeedURL errored: %v", err)
+	}
+	f, err := s.GetFeedGlobal(ctx, feedID)
+	if err != nil || f == nil {
+		t.Fatalf("GetFeedGlobal after update: f=%v err=%v", f, err)
+	}
+	if f.FeedURL != "https://example.com/new-feed.xml" {
+		t.Errorf("FeedURL = %q, want %q", f.FeedURL, "https://example.com/new-feed.xml")
+	}
+	if f.EtagHeader != "" || f.ParsingError != "" || f.ParsingErrorCount != 0 || f.NextCheckAt != nil {
+		t.Errorf("fetch state not reset: etag=%q parsingError=%q count=%d nextCheck=%v",
+			f.EtagHeader, f.ParsingError, f.ParsingErrorCount, f.NextCheckAt)
+	}
+
+	other, err := s.GetFeedGlobal(ctx, otherFeedID)
+	if err != nil || other == nil {
+		t.Fatalf("GetFeedGlobal for other feed: f=%v err=%v", other, err)
+	}
+	if err := s.UpdateFeedURL(ctx, feedID, other.FeedURL); err != ErrFeedURLExists {
+		t.Errorf("UpdateFeedURL to a taken URL = %v, want ErrFeedURLExists", err)
+	}
+}

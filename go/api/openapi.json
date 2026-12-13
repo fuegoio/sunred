@@ -1377,6 +1377,10 @@
                         "readOnly": true,
                         "type": "string"
                     },
+                    "feed_url": {
+                        "maxLength": 2048,
+                        "type": "string"
+                    },
                     "folder_id": {
                         "format": "int64",
                         "type": "integer"
@@ -3041,7 +3045,7 @@
                 ]
             },
             "patch": {
-                "description": "Update the folder assignment and/or title override of a subscription.",
+                "description": "Update the folder assignment and/or title override of a subscription, or change the feed's URL.",
                 "operationId": "update-feed",
                 "parameters": [
                     {

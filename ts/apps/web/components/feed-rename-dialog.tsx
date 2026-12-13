@@ -19,44 +19,56 @@ import {
 } from "@workspace/ui/components/dialog";
 import { getClient, updateFeed } from "@/lib/sunred";
 import { getApiErrorMessage } from "@/lib/errors";
+import { subscribeFeedSchema } from "@/lib/schemas";
 import type { Feed } from "@/lib/types";
 
 /**
- * Edit button + dialog for renaming a feed. Renders an icon trigger that
- * opens a small dialog pre-filled with the current title. On save, patches
- * the feed name via the API and invalidates the feeds query.
+ * Edit button + dialog for a feed. Renders an icon trigger that opens a small
+ * dialog pre-filled with the current title and feed URL. On save, patches the
+ * changed fields via the API and invalidates the feeds query.
  */
 export function FeedRenameDialog({ feed }: { feed: Feed }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(feed.title);
+  const [feedUrl, setFeedUrl] = useState(feed.feed_url);
   const [pending, setPending] = useState(false);
 
   function handleOpenChange(next: boolean) {
-    if (next) setTitle(feed.title);
+    if (next) {
+      setTitle(feed.title);
+      setFeedUrl(feed.feed_url);
+    }
     setOpen(next);
   }
 
+  const trimmedTitle = title.trim();
+  const trimmedUrl = feedUrl.trim();
+  const urlValid = subscribeFeedSchema.shape.feed_url.safeParse(trimmedUrl).success;
+  const changed = trimmedTitle !== feed.title || trimmedUrl !== feed.feed_url;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed || trimmed === feed.title) {
+    if (!trimmedTitle || !urlValid || !changed) {
       setOpen(false);
       return;
     }
     setPending(true);
     try {
+      const body: { title?: string; feed_url?: string } = {};
+      if (trimmedTitle !== feed.title) body.title = trimmedTitle;
+      if (trimmedUrl !== feed.feed_url) body.feed_url = trimmedUrl;
       const { error } = await updateFeed({
         client: await getClient(),
         path: { feedId: feed.id },
-        body: { title: trimmed },
+        body,
       });
       if (error) throw error;
       await queryClient.invalidateQueries({ queryKey: ["feeds"] });
-      toast.success("Feed renamed");
+      toast.success("Feed updated");
       setOpen(false);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, "Could not rename feed"));
+      toast.error(getApiErrorMessage(err, "Could not update feed"));
     } finally {
       setPending(false);
     }
@@ -69,7 +81,7 @@ export function FeedRenameDialog({ feed }: { feed: Feed }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Rename feed"
+            aria-label="Edit feed"
             className="text-muted-foreground hover:text-foreground"
           >
             <Pencil className="size-3.5" />
@@ -78,8 +90,8 @@ export function FeedRenameDialog({ feed }: { feed: Feed }) {
       />
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Rename feed</DialogTitle>
-          <DialogDescription>Give this feed a custom display name.</DialogDescription>
+          <DialogTitle>Edit feed</DialogTitle>
+          <DialogDescription>Change the display name or the feed URL.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
           <div className="flex flex-col gap-2">
@@ -93,6 +105,17 @@ export function FeedRenameDialog({ feed }: { feed: Feed }) {
               autoComplete="off"
             />
           </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="feed-url">Feed URL</Label>
+            <Input
+              id="feed-url"
+              value={feedUrl}
+              onChange={(e) => setFeedUrl(e.target.value)}
+              placeholder="https://example.com/feed.xml"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
           <DialogFooter>
             <DialogClose
               render={
@@ -101,7 +124,7 @@ export function FeedRenameDialog({ feed }: { feed: Feed }) {
                 </Button>
               }
             />
-            <Button type="submit" disabled={pending || !title.trim()}>
+            <Button type="submit" disabled={pending || !trimmedTitle || !urlValid || !changed}>
               {pending && <Loader2 className="size-4 animate-spin" />}
               Save
             </Button>

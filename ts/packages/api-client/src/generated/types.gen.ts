@@ -433,6 +433,7 @@ export type UpdateFeedInputBody = {
      * A URL to the JSON Schema for this object.
      */
     readonly $schema?: string;
+    feed_url?: string;
     folder_id?: number;
     title?: string;
 };
@@ -760,6 +761,7 @@ export type UpdateEntryStatusByUrlRequestWritable = {
 };
 
 export type UpdateFeedInputBodyWritable = {
+    feed_url?: string;
     folder_id?: number;
     title?: string;
 };

@@ -20,6 +20,10 @@ var ErrFeedNotFound = fmt.Errorf("feed not found")
 // ErrEntryNotFound is returned when an entry lookup returns no row.
 var ErrEntryNotFound = fmt.Errorf("entry not found")
 
+// ErrFeedURLExists is returned when updating a feed's URL to one already used
+// by another feed (feeds.feed_url is unique).
+var ErrFeedURLExists = fmt.Errorf("a feed with this URL already exists")
+
 // --- Folders ---
 
 // CreateFolder inserts a new folder for the given user.
@@ -261,6 +265,26 @@ func (s *Store) UpdateSubscription(ctx context.Context, userID, feedID int, fold
 		return nil, fmt.Errorf("update subscription: %w", err)
 	}
 	return s.GetSubscriptionFeed(ctx, feedID, userID)
+}
+
+// UpdateFeedURL changes the global feed's URL and resets its fetch state
+// (ETag/Last-Modified headers, parsing error, next check) so the worker
+// re-fetches the new URL on the next cycle. Returns ErrFeedURLExists when
+// another feed already uses the URL.
+func (s *Store) UpdateFeedURL(ctx context.Context, feedID int, feedURL string) error {
+	feedURL = urlnorm.URL(feedURL)
+	_, err := s.DB.ExecContext(ctx,
+		`UPDATE feeds SET feed_url = $2, etag_header = '', last_modified_header = '',
+		 parsing_error = '', parsing_error_count = 0, next_check_at = NULL, updated_at = NOW()
+		 WHERE id = $1`,
+		feedID, feedURL)
+	if err != nil {
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
+			return ErrFeedURLExists
+		}
+		return fmt.Errorf("update feed url: %w", err)
+	}
+	return nil
 }
 
 // DeleteSubscription removes a user's subscription. The global feed survives.

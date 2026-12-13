@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -24,6 +25,7 @@ import (
 	"github.com/fuegoio/sunred/go/api/internal/reader/processor"
 	"github.com/fuegoio/sunred/go/api/internal/reader/sanitizer"
 	"github.com/fuegoio/sunred/go/api/internal/store"
+	"github.com/fuegoio/sunred/go/api/internal/urlnorm"
 )
 
 // API wires the store and auth to a huma router and registers the REST routes.
@@ -379,6 +381,7 @@ type CreateFeedInput struct {
 type UpdateFeedInput struct {
 	FeedID int `path:"feedId"`
 	Body   struct {
+		FeedURL  string `json:"feed_url,omitempty" maxLength:"2048"`
 		FolderID *int   `json:"folder_id,omitempty"`
 		Title    string `json:"title,omitempty" maxLength:"512"`
 	}
@@ -531,7 +534,7 @@ func (a *API) registerFeedRoutes() {
 		Method:      http.MethodPatch,
 		Path:        "/v1/feeds/{feedId}",
 		Summary:     "Update a feed",
-		Description: "Update the folder assignment and/or title override of a subscription.",
+		Description: "Update the folder assignment and/or title override of a subscription, or change the feed's URL.",
 		Tags:        []string{"feeds"},
 	}, func(ctx context.Context, input *UpdateFeedInput) (*FeedOutput, error) {
 		userID := auth.UserIDFromCtx(ctx)
@@ -541,6 +544,14 @@ func (a *API) registerFeedRoutes() {
 		}
 		if feed == nil {
 			return nil, huma.Error404NotFound("feed not found")
+		}
+		if input.Body.FeedURL != "" && urlnorm.URL(input.Body.FeedURL) != feed.FeedURL {
+			if err := a.store.UpdateFeedURL(ctx, input.FeedID, input.Body.FeedURL); err != nil {
+				if errors.Is(err, store.ErrFeedURLExists) {
+					return nil, huma.Error409Conflict(store.ErrFeedURLExists.Error())
+				}
+				return nil, huma.Error500InternalServerError(err.Error())
+			}
 		}
 		folderID := input.Body.FolderID
 		if folderID == nil {
